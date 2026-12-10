@@ -210,7 +210,8 @@ static Tree unary(void) {
 				      		error("invalid type argument `%t' to `sizeof'\n", ty);
 				      	else if (p && rightkid(p)->op == FIELD)
 				      		error("`sizeof' applied to a bit field\n");
-				      	p = cnsttree(unsignedlong, (unsigned long)ty->size);
+				      	p = cnsttree(unsignedlong->size > unsignedptr->size ? unsignedtype : unsignedlong,
+				      		(unsigned long)ty->size);
 				      } } break;
 	case '(':
 		t = gettok();
@@ -493,6 +494,11 @@ int hascall(Tree p) {
 }
 Type binary(Type xty, Type yty) {
 #define xx(t) if (xty == t || yty == t) return t
+	/* where short is as wide as int, unsigned short promotes to unsigned */
+	if (unitbits != 8) {
+		xty = promote(xty);
+		yty = promote(yty);
+	}
 	xx(longdouble);
 	xx(doubletype);
 	xx(floattype);

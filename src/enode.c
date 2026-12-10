@@ -187,7 +187,7 @@ Tree cnsttree(Type ty, ...) {
 	va_start(ap, ty);
 	switch (ty->op) {
 	case INT:     p->u.v.i = va_arg(ap, long); break;
-	case UNSIGNED:p->u.v.u = va_arg(ap, unsigned long)&ones(8*ty->size); break;
+	case UNSIGNED:p->u.v.u = va_arg(ap, unsigned long)&ones(unitbits*ty->size); break;
 	case FLOAT:   p->u.v.d = va_arg(ap, long double); break;
 	case POINTER: p->u.v.p = va_arg(ap, void *); break;
 	default: assert(0);
@@ -317,7 +317,7 @@ Tree asgntree(int op, Tree l, Tree r) {
 		else
 			error("assignment to const location\n");
 	if (l->op == FIELD) {
-		long n = 8*l->u.field->type->size - fieldsize(l->u.field);
+		long n = unitbits*l->u.field->type->size - fieldsize(l->u.field);
 		if (n > 0 && isunsigned(l->u.field->type))
 			r = bittree(BAND, r,
 				cnsttree(r->type, (unsigned long)fieldmask(l->u.field)));
@@ -514,8 +514,9 @@ static Tree subtree(int op, Tree l, Tree r) {
 			error("unknown size for type `%t'\n", ty->type);
 		l = simplify(SUB+U, unsignedptr,
 			cast(l, unsignedptr), cast(r, unsignedptr));
-		return simplify(DIV+I, longtype,
-			cast(l, longtype), cnsttree(longtype, n));
+		Type d = longtype->size > signedptr->size ? inttype : longtype;
+		return simplify(DIV+I, d,
+			cast(l, d), cnsttree(d, n));
 	} else
 		typeerror(op, l, r);
 	return simplify(op, ty, l, r);

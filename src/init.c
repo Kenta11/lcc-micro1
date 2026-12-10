@@ -95,8 +95,11 @@ static int initchar(int len, Type ty) {
 	char buf[16], *s = buf;
 
 	do {
-		*s++ = initvalue(ty)->u.v.i;
-		if (++n%inttype->size == 0) {
+		if (unitbits != 8) {
+			Value v = initvalue(ty)->u.v;
+			(*IR->defconst)(isunsigned(ty) ? U : I, ty->size, v);
+			n++;
+		} else if ((*s++ = initvalue(ty)->u.v.i), ++n%inttype->size == 0) {
 			(*IR->defstring)(inttype->size, buf);
 			s = buf;
 		}
@@ -123,7 +126,7 @@ static int initfields(Field p, Field q) {
 
 	do {
 		i = initvalue(inttype)->u.v.i;
-		if (fieldsize(p) < 8*p->type->size) {
+		if (fieldsize(p) < unitbits*p->type->size) {
 			if (p->type == inttype &&
 			   (i < -(int)(fieldmask(p)>>1)-1 || i > (int)(fieldmask(p)>>1))
 			||  p->type == unsignedtype && (i&~fieldmask(p)) !=  0)
@@ -142,15 +145,15 @@ static int initfields(Field p, Field q) {
 			break;
 		p = p->link;
 	} while (t == ',' && (t = gettok()) != 0);
-	n = (n + 7)/8;
+	n = (n + unitbits - 1)/unitbits;
 	for (i = 0; i < n; i++) {
 		Value v;
 		if (IR->little_endian) {
-			v.u = (unsigned char)bits;
-			bits >>= 8;
+			v.u = bits&ones(unitbits);
+			bits >>= unitbits;
 		} else {	/* a big endian */
-			v.u = (unsigned char)(bits>>(8*(unsignedtype->size - 1)));
-			bits <<= 8;
+			v.u = (bits>>(unitbits*(unsignedtype->size - 1)))&ones(unitbits);
+			bits <<= unitbits;
 		}
 		(*IR->defconst)(U, unsignedchar->size, v);
 	}

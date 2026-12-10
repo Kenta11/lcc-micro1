@@ -33,7 +33,7 @@
 #define roundup(x,n) (((x)+((n)-1))&(~((n)-1)))
 #define mkop(op,ty) (specific((op) + ttob(ty)))
 
-#define extend(x,ty) ((x)&(1<<(8*(ty)->size-1)) ? (x)|((~0UL)<<(8*(ty)->size-1)) : (x)&ones(8*(ty)->size))
+#define extend(x,ty) ((x)&(1UL<<(unitbits*(ty)->size-1)) ? (x)|((~0UL)<<(unitbits*(ty)->size-1)) : (x)&ones(unitbits*(ty)->size))
 #define ones(n) ((n)>=8*sizeof (unsigned long) ? ~0UL : ~((~0UL)<<(n)))
 
 #define isqual(t)     ((t)->op >= CONST)
@@ -49,7 +49,8 @@
 #define isunion(t)    (unqual(t)->op == UNION)
 #define isfunc(t)     (unqual(t)->op == FUNCTION)
 #define isptr(t)      (unqual(t)->op == POINTER)
-#define ischar(t)     ((t)->size == 1 && isint(t))
+#define ischar(t)     (unqual(t) == chartype || unqual(t) == signedchar \
+                    || unqual(t) == unsignedchar)
 #define isint(t)      (unqual(t)->op == INT \
                     || unqual(t)->op == UNSIGNED)
 #define isfloat(t)    (unqual(t)->op == FLOAT)
@@ -60,9 +61,9 @@
 #define isenum(t)     (unqual(t)->op == ENUM)
 #define fieldsize(p)  (p)->bitsize
 #define fieldright(p) ((p)->lsb - 1)
-#define fieldleft(p)  (8*(p)->type->size - \
+#define fieldleft(p)  (unitbits*(p)->type->size - \
                         fieldsize(p) - fieldright(p))
-#define fieldmask(p)  (~(fieldsize(p) < 8*unsignedtype->size ? ~0u<<fieldsize(p) : 0u))
+#define fieldmask(p)  (~(fieldsize(p) < unitbits*unsignedtype->size ? ~0u<<fieldsize(p) : 0u))
 typedef struct node *Node;
 
 typedef struct list *List;
@@ -154,6 +155,7 @@ typedef struct binding {
 } Binding;
 
 extern Binding bindings[];
+extern int unitbits;
 extern Interface *IR;
 typedef struct {
 	List blockentry;

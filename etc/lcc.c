@@ -101,6 +101,7 @@ main(int argc, char *argv[]) {
 	}
 	plist = append("-D__LCC__", 0);
 	initinputs();
+	option("-init");
 	if (getenv("LCCDIR"))
 		option(stringf("-lccdir=%s", getenv("LCCDIR")));
 	for (nf = 0, i = j = 1; i < argc; i++) {
@@ -562,6 +563,10 @@ static void interrupt(int n) {
 /* opt - process option in arg */
 static void opt(char *arg) {
 	switch (arg[1]) {	/* multi-character options */
+	case '-':
+		if (option(arg))
+			return;
+		break;
 	case 'W':	/* -Wxarg */
 		if (arg[2] && arg[3])
 			switch (arg[2]) {

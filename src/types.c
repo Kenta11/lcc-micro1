@@ -3,6 +3,8 @@
 
 static char rcsid[] = "$Id$";
 
+int unitbits = 8;
+
 static Field isfield(const char *, Field);
 static Type type(int, Type, int, int, void *);
 
@@ -45,11 +47,11 @@ static Type xxinit(int op, char *name, Metrics m) {
 	p->addressed = m.outofline;
 	switch (ty->op) {
 	case INT:
-		p->u.limits.max.i = ones(8*ty->size)>>1;
+		p->u.limits.max.i = ones(unitbits*ty->size)>>1;
 		p->u.limits.min.i = -p->u.limits.max.i - 1;
 		break;
 	case UNSIGNED:
-		p->u.limits.max.u = ones(8*ty->size);
+		p->u.limits.max.u = ones(unitbits*ty->size);
 		p->u.limits.min.u = 0;
 		break;
 	case FLOAT:
@@ -139,7 +141,7 @@ void type_init(int argc, char *argv[]) {
 	}
 	pointersym = install(string("T*"), &types, GLOBAL, PERM);
 	pointersym->addressed = IR->ptrmetric.outofline;
-	pointersym->u.limits.max.p = (void*)ones(8*IR->ptrmetric.size);
+	pointersym->u.limits.max.p = (void*)ones(unitbits*IR->ptrmetric.size);
 	pointersym->u.limits.min.p = 0;
 	voidptype = ptr(voidtype);
 	funcptype = ptr(func(voidtype, NULL, 1));
@@ -368,6 +370,10 @@ Type promote(Type ty) {
 	case UNSIGNED:
 		if (ty->size < inttype->size)
 			return inttype;
+		if (ty == unsignedchar || ty == unsignedshort
+		|| ty == chartype)
+			if (ty->size == unsignedtype->size)
+				return unsignedtype;
 		if (ty->size < unsignedtype->size)
 			return unsignedtype;
 		break;

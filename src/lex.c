@@ -713,10 +713,11 @@ static Symbol icon(unsigned long n, int overflow, int base) {
 		cp += 1;
 	} else if (overflow || n > longtype->u.sym->u.limits.max.i)
 		tval.type = unsignedlong;
+	else if (base != 10 && n > inttype->u.sym->u.limits.max.i
+		 && n <= unsignedtype->u.sym->u.limits.max.u)
+		tval.type = unsignedtype;
 	else if (n > inttype->u.sym->u.limits.max.i)
 		tval.type = longtype;
-	else if (base != 10 && n > inttype->u.sym->u.limits.max.i)
-		tval.type = unsignedtype;
 	else
 		tval.type = inttype;
 	switch (tval.type->op) {
@@ -898,7 +899,7 @@ static int backslash(int q) {
 			return 0;
 		}
 		for (c = 0; map[*cp]&(DIGIT|HEX); cp++) {
-			if (c >> (8*widechar->size - 4))
+			if (c >> (unitbits*widechar->size - 4))
 				overflow = 1;
 			if (map[*cp]&DIGIT)
 				c = (c<<4) + *cp - '0';
@@ -907,7 +908,7 @@ static int backslash(int q) {
 		}
 		if (overflow)
 			warning("overflow in hexadecimal escape sequence\n");
-		return c&ones(8*widechar->size);
+		return c&ones(unitbits*widechar->size);
 		}
 	case '0': case '1': case '2': case '3':
 	case '4': case '5': case '6': case '7':

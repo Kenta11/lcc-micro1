@@ -21,6 +21,8 @@ static char *currentfile;       /* current file name */
 static int currentline;		/* current line number */
 static FILE *srcfp;		/* stream for current file, if non-NULL */
 static int srcpos;		/* position of srcfp, if srcfp is non-NULL */
+extern Interface micro1IR;
+
 int main(int argc, char *argv[]) {
 	int i, j;
 	for (i = argc - 1; i > 0; i--)
@@ -47,6 +49,8 @@ int main(int argc, char *argv[]) {
 			fprint(stderr, "\t-target=%s\n", bindings[i].name);
 		exit(EXIT_FAILURE);
 	}
+	if (IR == &micro1IR)
+		unitbits = 16;
 	init(argc, argv);
 	t = gettok();
 	(*IR->progbeg)(argc, argv);
