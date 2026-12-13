@@ -657,6 +657,13 @@ xx(unsigned_int,4)
 			return;
 		}
 		break;
+	case 'n':
+		if (strcmp(arg, "-nostartfiles") == 0) {
+			if (!option(arg))
+				fprintf(stderr, "%s: %s ignored\n", progname, arg);
+			return;
+		}
+		break;
 	case 's':
 		if (strcmp(arg, "-static") == 0) {
 			if (!option(arg))

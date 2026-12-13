@@ -15,6 +15,7 @@ char *ld[] = {
     0 };
 
 static char root[4096];
+static int nostartfiles;
 
 static char *join(const char *a, const char *b, const char *c)
 {
@@ -29,7 +30,7 @@ static char *join(const char *a, const char *b, const char *c)
 static void sysroot(const char *dir)
 {
     include[1] = join("-I", dir, "/include");
-    ld[3] = join(dir, "/lib/crt0.s", "");
+    ld[3] = nostartfiles ? "" : join(dir, "/lib/crt0.s", "");
     ld[9] = join(dir, "/lib", "");
 }
 
@@ -58,7 +59,10 @@ int option(char *arg)
 {
     if (strcmp(arg, "-init") == 0)
         locate();
-    else if (strncmp(arg, "--sysroot=", 10) == 0)
+    else if (strcmp(arg, "-nostartfiles") == 0) {
+        nostartfiles = 1;
+        ld[3] = "";             /* m1ld skips empty arguments */
+    } else if (strncmp(arg, "--sysroot=", 10) == 0)
         sysroot(arg + 10);
     else
         return 0;

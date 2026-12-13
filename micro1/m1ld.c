@@ -376,7 +376,7 @@ static void select_library(void)
                 for (p = lists[i]; p; p = p->next) {
                     if (!p->expr || isnumber(p->expr) || p->expr[0] == '*')
                         continue;
-                    if (lookup(u, p->expr))
+                    if (lookup(u, p->expr) || findabsolute(p->expr, namelen(p->expr)) >= 0)
                         continue;
                     for (v = units; v; v = v->next)
                         if (!v->used && exports(v, p->expr, namelen(p->expr))) {
@@ -422,6 +422,11 @@ static int relax(int start)
                 if ((p->kind != JMP && p->kind != BCC) || p->longform || p->expr[0] == '*')
                     continue;
                 t = lookup(u, p->expr);
+                if (!t && findabsolute(p->expr, namelen(p->expr)) >= 0) {
+                    p->longform = changed = 1;
+                    p->size = p->kind == JMP ? 3 : 4;
+                    continue;
+                }
                 if (!t)
                     die("undefined label", p->expr);
                 d = t->addr - p->addr;
@@ -435,7 +440,17 @@ static int relax(int start)
     return end;
 }
 
-static FILE *out;
+static FILE *out, *relout;
+
+/* with -r, the addresses of the words that hold an address inside the image */
+static void relocate(Unit *u, const char *expr, int addr)
+{
+    if (!relout || isnumber(expr))
+        return;
+    if (expr[0] != '*' && !lookup(u, expr) && strcmp(expr, "__end"))
+        return;                 /* an absolute symbol from -sym */
+    fprintf(relout, "%04X\n", addr & 0xFFFF);
+}
 
 static int distance(int to, int from, const char *expr)
 {
@@ -462,6 +477,7 @@ static void emit(Unit *u, Item *p)
             fprintf(out, "\tDS %d\n", p->size);
         break;
     case WORD:
+        relocate(u, p->expr, pc);
         fprintf(out, "\tDC X\"%X\n", value(u, p->expr));
         break;
     case LDI:
@@ -471,10 +487,13 @@ static void emit(Unit *u, Item *p)
         else if (p->size == 2) {
             fprintf(out, "\tLC %d,0\n", p->reg);
             fprintf(out, "\tLEA %d,%d(%d)\n", p->reg, (v & 0xFF) - 256, p->reg);
-        } else
+        } else {
+            relocate(u, p->expr, pc + 2);
             fprintf(out, "\tL %d,*+2\n\tB *+2\n\tDC X\"%X\n", p->reg, v);
+        }
         break;
     case CALL:
+        relocate(u, p->expr, pc + 3);
         fprintf(out, "\tL 2,*+3\n\tLA 1,*+3\n\tBIX 2,0\n\tDC X\"%X\n", value(u, p->expr));
         break;
     case CALLR:
@@ -489,6 +508,7 @@ static void emit(Unit *u, Item *p)
         if (!p->longform)
             fprintf(out, "\t%s *%+d\n", p->kind == JMP ? "B" : branch[p->code], distance(v, pc, p->expr));
         else {
+            relocate(u, p->expr, pc + (p->kind == BCC ? 3 : 2));
             if (p->kind == BCC)
                 fprintf(out, "\t%s *+4\n", branch[p->code ^ 4]);
             fprintf(out, "\tL 1,*+2\n\tBIX 1,0\n\tDC X\"%X\n", v);
@@ -514,7 +534,7 @@ static int assemble(const char *source, const char *output)
 
 int main(int argc, char **argv)
 {
-    const char *output = "a.b", *map = NULL, *listing = NULL;
+    const char *output = "a.b", *map = NULL, *listing = NULL, *relocations = NULL;
     char temp[] = "/tmp/m1ldXXXXXX";
     int i, data, end, library = 0, start = 0x200, status;
     Unit *u;
@@ -528,6 +548,8 @@ int main(int argc, char **argv)
             readabsolutes(argv[++i]);
         else if (!strcmp(argv[i], "-start") && i + 1 < argc)
             start = (int)strtol(argv[++i], NULL, 16);
+        else if (!strcmp(argv[i], "-r") && i + 1 < argc)
+            relocations = argv[++i];
         else if (!strcmp(argv[i], "-S") && i + 1 < argc)
             listing = argv[++i];
         else if (!strcmp(argv[i], "-libdir") && i + 1 < argc)
@@ -560,6 +582,8 @@ int main(int argc, char **argv)
     out = fopen(listing, "w");
     if (!out)
         die("cannot write", listing);
+    if (relocations && !(relout = fopen(relocations, "w")))
+        die("cannot write", relocations);
     fprintf(out, "TITLE M1LD\n\tORG %X\n", start);
     for (data = 0; data < 2; data++)
         for (u = units; u; u = u->next) {
@@ -572,6 +596,8 @@ int main(int argc, char **argv)
         }
     fprintf(out, "END\n");
     fclose(out);
+    if (relout)
+        fclose(relout);
     current = NULL;
     status = assemble(listing, output);
     if (listing == temp)
